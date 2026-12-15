@@ -60,6 +60,10 @@ const nextConfig: NextConfig = {
   // the testimonial logos (ASSETS_URL, the backend's R2_PUBLIC_BASE_URL), limited to its case-study/ and testimonial/ folders. next/image fetches and optimizes them on
   // the server, so the browser only loads /_next/image and the CSP img-src needs no extra host. Read at build time.
   images: { formats: ["image/avif", "image/webp"], remotePatterns: ASSETS_PATTERNS },
+  // Old links that are still in circulation. Query strings (utm_*) carry over to the destination.
+  async redirects() {
+    return [{ source: "/discovery-bc", destination: "/contact", permanent: true }];
+  },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },

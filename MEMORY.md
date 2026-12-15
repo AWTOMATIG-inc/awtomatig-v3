@@ -46,6 +46,7 @@ Newest first.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-15 | **`/discovery-bc` now redirects (308) to `/contact`** (`frontend/`); it was a 404. `tsc`, ESLint and build pass; checked on a local production server, not deployed yet. Detail in `frontend/MEMORY.md`. |
 | 2026-11-17 | **Cleaning landing page Capabilities: eight real images, one per tab** (`frontend/`); folder renamed to `public/images/cleaning-capabilities/`. `tsc`, lint and build pass; not looked at in a browser. Detail in `frontend/MEMORY.md`. |
 | 2026-11-17 | **Next.js security upgrade 16.4.3 → 16.4.6** (`frontend/`): `next`, `@next/third-parties`, `eslint-config-next`, plus `experimental.agentUpgrade: "security"`. `tsc`, lint and build pass; production server smoke-tested. Detail in `frontend/MEMORY.md`. |
 | 2026-11-06 | **Forgot and reset password built (phase 4 of ACCOUNT_PLAN.md)** (`backend/`, `admin/`): Better Auth `sendResetPassword` (1h expiry, 60s cooldown per address, lands on `/reset-password`), `onPasswordReset` (audits `auth.password_reset_completed` with actorId, sends notice), rate limits on `/request-password-reset` and `/reset-password` (10/min), and new `passwordResetEmail` template. `admin/`: `proxy.ts` matcher updated to allow `/forgot-password` and `/reset-password`, "Forgot password?" link on sign-in, `/login?reset=1` banner, and full `/forgot-password` and `/reset-password` screens with single work email form, uniform success responses, and token error handling. `typecheck`, `lint` and `build` pass in both folders. Detail in each folder's `MEMORY.md`. |
