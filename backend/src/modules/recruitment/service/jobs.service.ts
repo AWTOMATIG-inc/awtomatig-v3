@@ -142,7 +142,8 @@ const publicSummary = (row: PublicJobRow, now: Date) => ({
 });
 
 /**
- * Use cases for job openings. Permissions are declared on the endpoints (`recruitment.job.read` / `.create` / `.update`).
+ * Use cases for job openings. Permissions are declared on the endpoints (`recruitment.job.read` / `.create` / `.update` /
+ * `.delete`).
  * Every change writes an audit entry with ids and changed field names only.
  */
 @Injectable()
@@ -327,6 +328,25 @@ export class JobsService {
     return job;
   }
 
+  /**
+   * Deletes an opening for good, in any status, but only while nobody has applied: an opening with applications can only be
+   * closed. The row is locked before counting, so an application arriving at the same moment cannot slip in between.
+   */
+  async remove(id: string, actorId: string) {
+    const status = await this.database.transaction(async (tx) => {
+      const row = await this.repo.findForUpdate(tx, id);
+      if (!row) throw new NotFoundError("Job not found");
+      const counts = await this.applications.countByJobs(tx, [id]);
+      if ((counts.get(id)?.total ?? 0) > 0)
+        throw new ConflictError("This opening has applications, so it cannot be deleted. Close it instead.");
+
+      await this.repo.delete(tx, id);
+      await this.recordStatus(tx, "deleted", id, actorId);
+      return row.status;
+    });
+    await this.refreshSite({ status });
+  }
+
   private async load(tx: Tx, id: string, now: Date) {
     const row = await this.repo.findById(tx, id);
     if (!row) throw new NotFoundError("Job not found");
@@ -371,7 +391,7 @@ export class JobsService {
     return job.status === "draft" ? Promise.resolve() : this.website.careersChanged();
   }
 
-  private recordStatus(tx: Tx, change: "published" | "closed" | "reopened", id: string, actorId: string) {
+  private recordStatus(tx: Tx, change: "published" | "closed" | "reopened" | "deleted", id: string, actorId: string) {
     return this.audit.record({ action: `recruitment.job.${change}`, actorId, entityType: "job", entityId: id }, tx);
   }
 

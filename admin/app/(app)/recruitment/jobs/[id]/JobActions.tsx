@@ -10,23 +10,22 @@ import { formatNumber, formatPlainDate } from "@/lib/format";
 import { todayInDhaka } from "@/lib/recruitment/job-form";
 import type { Job } from "@/lib/recruitment/jobs";
 
-type Action = "publish" | "close" | "reopen";
+type Action = "publish" | "close" | "reopen" | "delete";
 
 /**
- * The buttons that move an opening through its life: publish a draft, close an open one, reopen a closed one. Closing and
- * reopening ask first and say what will change; publishing is one click because the page already shows the draft. Only with
- * `recruitment.job.update`; the backend checks it again.
+ * The buttons that move an opening through its life: publish a draft, close an open one, reopen a closed one, delete one
+ * nobody has applied for. Closing, reopening and deleting ask first and say what will change; publishing is one click because
+ * the page already shows the draft. Delete is disabled once there are applications (such an opening can only be closed). Only
+ * with `recruitment.job.update` / `.delete`; the backend checks it again.
  */
-export function JobActions({ job, canUpdate }: { job: Job; canUpdate: boolean }) {
+export function JobActions({ job, canUpdate, canDelete }: { job: Job; canUpdate: boolean; canDelete: boolean }) {
   const router = useRouter();
-  const [dialog, setDialog] = useState<"close" | "reopen" | null>(null);
+  const [dialog, setDialog] = useState<"close" | "reopen" | "delete" | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The old deadline is offered again unless it has passed, in which case a new one is needed.
   const deadlineHasPassed = job.deadlineOn < todayInDhaka();
   const [deadline, setDeadline] = useState(deadlineHasPassed ? "" : job.deadlineOn);
-
-  if (!canUpdate) return null;
 
   async function run(action: Action) {
     setPending(true);
@@ -38,17 +37,25 @@ export function JobActions({ job, canUpdate }: { job: Job; canUpdate: boolean })
           ? await api.POST("/api/v1/recruitment/jobs/{id}/publish", path)
           : action === "close"
             ? await api.POST("/api/v1/recruitment/jobs/{id}/close", path)
-            : await api.POST("/api/v1/recruitment/jobs/{id}/reopen", { ...path, body: deadline ? { deadlineOn: deadline } : {} });
+            : action === "reopen"
+              ? await api.POST("/api/v1/recruitment/jobs/{id}/reopen", {
+                  ...path,
+                  body: deadline ? { deadlineOn: deadline } : {},
+                })
+              : await api.DELETE("/api/v1/recruitment/jobs/{id}", path);
       if (response.status === 401) return router.replace("/login");
       if (!response.ok) {
         setError(
           response.status === 403
             ? "You do not have permission to do this."
-            : apiMessage(failure, "That did not work. Try again."),
+            : response.status === 404
+              ? "This opening no longer exists. Go back to the list."
+              : apiMessage(failure, "That did not work. Try again."),
         );
         return;
       }
       setDialog(null);
+      if (action === "delete") router.replace("/recruitment/jobs");
       router.refresh();
     } catch {
       setError("Cannot reach the server. Check your connection and try again.");
@@ -60,12 +67,12 @@ export function JobActions({ job, canUpdate }: { job: Job; canUpdate: boolean })
   const waiting = job.applicationCount;
   return (
     <>
-      {job.status === "draft" && (
+      {canUpdate && job.status === "draft" && (
         <Button variant="primary" disabled={pending} onClick={() => run("publish")}>
           {pending ? "Publishing" : "Publish"}
         </Button>
       )}
-      {job.status === "open" && (
+      {canUpdate && job.status === "open" && (
         <Button
           variant="outline"
           onClick={() => {
@@ -76,7 +83,7 @@ export function JobActions({ job, canUpdate }: { job: Job; canUpdate: boolean })
           Close opening
         </Button>
       )}
-      {job.status === "closed" && (
+      {canUpdate && job.status === "closed" && (
         <Button
           variant="outline"
           onClick={() => {
@@ -85,6 +92,19 @@ export function JobActions({ job, canUpdate }: { job: Job; canUpdate: boolean })
           }}
         >
           Reopen
+        </Button>
+      )}
+      {canDelete && (
+        <Button
+          variant="outline"
+          disabled={pending || job.applicationCount > 0}
+          title={job.applicationCount > 0 ? "It has applications, so it can only be closed" : undefined}
+          onClick={() => {
+            setError(null);
+            setDialog("delete");
+          }}
+        >
+          Delete
         </Button>
       )}
       {error && dialog === null && (
@@ -154,6 +174,34 @@ export function JobActions({ job, canUpdate }: { job: Job; canUpdate: boolean })
             />
           </Field>
         </div>
+        {error && (
+          <p role="alert" className="text-fg-primary mt-12 flex items-start gap-8">
+            <span aria-hidden="true" className="bg-status-error mt-8 size-6 shrink-0 rounded-full" />
+            {error}
+          </p>
+        )}
+      </Dialog>
+
+      <Dialog
+        open={dialog === "delete"}
+        onClose={() => setDialog(null)}
+        title={`Delete “${job.title}”?`}
+        actions={
+          <>
+            <Button variant="outline" onClick={() => setDialog(null)} disabled={pending}>
+              Cancel
+            </Button>
+            <Button variant="dark" onClick={() => run("delete")} disabled={pending}>
+              {pending ? "Deleting" : "Delete opening"}
+            </Button>
+          </>
+        }
+      >
+        <p>
+          This permanently deletes the opening and its screening questions.
+          {job.status === "draft" ? "" : " Its page on the website disappears, and links already shared stop working."} This
+          cannot be undone.
+        </p>
         {error && (
           <p role="alert" className="text-fg-primary mt-12 flex items-start gap-8">
             <span aria-hidden="true" className="bg-status-error mt-8 size-6 shrink-0 rounded-full" />

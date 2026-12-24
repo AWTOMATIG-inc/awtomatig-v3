@@ -49,7 +49,7 @@ export const jobs = recruitmentSchema.table(
 );
 
 /**
- * A free-text screening question. Never deleted: a question that was edited out is archived, so applications that answered it
+ * A free-text screening question. Never deleted on its own (only with its whole job, while nobody has applied): a question that was edited out is archived, so applications that answered it
  * (later phase) still make sense.
  */
 export const jobQuestions = recruitmentSchema.table(

@@ -1,5 +1,12 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from "@nestjs/common";
-import { ApiConflictResponse, ApiCreatedResponse, ApiNotFoundResponse, ApiOkResponse, ApiTags } from "@nestjs/swagger";
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from "@nestjs/common";
+import {
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiTags,
+} from "@nestjs/swagger";
 import { ZodSerializerDto } from "nestjs-zod";
 
 import { type AuthContext, CurrentAuth, RequirePermission } from "../../../shared/auth/auth.decorators";
@@ -77,5 +84,15 @@ export class JobsController {
   @ApiConflictResponse({ description: "The job is not closed" })
   reopen(@Param() params: JobIdParamsDto, @Body() body: ReopenJobDto, @CurrentAuth() auth: AuthContext) {
     return this.jobs.reopen(params.id, body, auth.userId);
+  }
+
+  @Delete(":id")
+  @RequirePermission("recruitment.job.delete")
+  @HttpCode(204)
+  @ApiNoContentResponse({ description: "Deleted" })
+  @ApiNotFoundResponse({ description: "No such job" })
+  @ApiConflictResponse({ description: "The job has applications; close it instead" })
+  async remove(@Param() params: JobIdParamsDto, @CurrentAuth() auth: AuthContext): Promise<void> {
+    await this.jobs.remove(params.id, auth.userId);
   }
 }

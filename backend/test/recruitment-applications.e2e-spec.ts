@@ -140,14 +140,14 @@ describeWithDb("Recruitment applications (real PostgreSQL, fake storage)", () =>
     ...patch,
   });
 
-  const api = (method: "GET" | "POST" | "PATCH", url: string, options: { payload?: object; cookie?: string } = {}) =>
+  const api = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, options: { payload?: object; cookie?: string } = {}) =>
     app.inject({
       method,
       url: `/api/v1${url}`,
       payload: options.payload,
       headers: options.cookie ? { cookie: options.cookie } : {},
     });
-  const asStaff = (method: "GET" | "POST" | "PATCH", url: string, body?: object) =>
+  const asStaff = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, body?: object) =>
     api(method, url, { payload: body, cookie: staffCookie });
 
   function apply(
@@ -202,6 +202,8 @@ describeWithDb("Recruitment applications (real PostgreSQL, fake storage)", () =>
 
   beforeAll(async () => {
     process.env.DATABASE_URL = databaseUrl;
+    // This suite sends more than the default 120 requests a minute from one address, which the rate limiter would refuse.
+    process.env.RATE_LIMIT_MAX = "100000";
     pool = new Pool({ connectionString: databaseUrl, max: 2 });
     const db = drizzle({ client: pool });
     const { hashPassword } = await import("better-auth/crypto");
@@ -270,6 +272,22 @@ describeWithDb("Recruitment applications (real PostgreSQL, fake storage)", () =>
     await db.delete(users).where(like(users.email, `e2e-%-${RUN}@test.invalid`));
     for (const name of roleNames) await db.delete(roles).where(eq(roles.name, name));
     await pool.end();
+  });
+
+  describe("deleting a job", () => {
+    it("is refused once someone has applied, and removes nothing", async () => {
+      const applied = await createJob({ title: `${marker} Applied`, questions: [{ text: "Why us?" }] });
+      const body = payload({ answers: [{ questionId: applied.questions[0]!.id, answer: "Because." }] });
+      expect((await apply(applied.slug, body)).statusCode).toBe(201);
+
+      const refused = await asStaff("DELETE", `/recruitment/jobs/${applied.id}`);
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json<ErrorBody>().message).toContain("Close it instead");
+
+      const after = (await asStaff("GET", `/recruitment/jobs/${applied.id}`)).json<JobBody>();
+      expect(after.applicationCount).toBe(1);
+      expect(after.questions).toHaveLength(1);
+    });
   });
 
   describe("the public careers endpoints", () => {

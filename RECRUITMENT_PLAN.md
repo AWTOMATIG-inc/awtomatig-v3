@@ -134,7 +134,7 @@ Before uploading anything, the service looks for an application on the same job 
 
 ## 5. Backend API (`/api/v1/recruitment`)
 
-Permissions (added to the seeded `admin` role by its `*`): `recruitment.job.read`, `recruitment.job.create`, `recruitment.job.update`, `recruitment.application.read`, `recruitment.application.update`.
+Permissions (added to the seeded `admin` role by its `*`): `recruitment.job.read`, `recruitment.job.create`, `recruitment.job.update`, `recruitment.job.delete`, `recruitment.application.read`, `recruitment.application.update`.
 
 **Employee endpoints (session cookie):**
 
@@ -145,6 +145,7 @@ Permissions (added to the seeded `admin` role by its `*`): `recruitment.job.read
 | `GET /jobs/:id` | job.read | One job with its questions |
 | `PATCH /jobs/:id` | job.update | Edit fields and questions (add, reorder, edit, archive) |
 | `POST /jobs/:id/close`, `POST /jobs/:id/reopen` | job.update | Close or reopen (reopen needs a deadline in the future) |
+| `DELETE /jobs/:id` | job.delete | Delete for good, only while nobody has applied (409 otherwise). Added 2026-12-24, backend B23 |
 | `GET /jobs/:id/applications` | application.read | Paged list: name, email, phone, status, applied date. No answers in the list. |
 | `GET /applications/:id` | application.read | Full detail: education, experience, links, answers |
 | `PATCH /applications/:id` | application.update | Status and notes |
@@ -178,7 +179,7 @@ Follows [admin/DESIGN.md](admin/DESIGN.md) and the existing primitives (`PageHea
 | --- | --- |
 | `/recruitment/jobs` | Job Openings list: title, type, mode, vacancies, deadline, status badge (Draft / Open / Closed / Expired), applicant count with a "new" count. Status filter. "New opening" button. Empty state. |
 | `/recruitment/jobs/new` | The opening form (below) |
-| `/recruitment/jobs/[id]` | Two tabs (`SegmentedLinks`): **Applications** (table, status filter, search by name or email) and **Details** (edit form, Close / Reopen button) |
+| `/recruitment/jobs/[id]` | Two tabs (`SegmentedLinks`): **Applications** (table, status filter, search by name or email) and **Details** (edit form, Close / Reopen and Delete buttons) |
 | `/recruitment/jobs/[id]/applications/[applicationId]` | Applicant: contact and links, education, experience, screening answers, resume button (opens the signed link in a new tab), status select, notes |
 
 Opening form sections: Basics (title, type, work mode, vacancies, location, office timing), Salary (BDT, "from" and optional "to"), Content (description, requirements, benefits), Deadline (date input), **Screening questions** (a repeatable list: add, remove, move up or down, "required" toggle; no drag-and-drop library). Buttons: Save draft, Publish.

@@ -70,14 +70,14 @@ describeWithDb("Recruitment jobs (real PostgreSQL)", () => {
     ...patch,
   });
 
-  const api = (method: "GET" | "POST" | "PATCH", url: string, options: { payload?: object; cookie?: string } = {}) =>
+  const api = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, options: { payload?: object; cookie?: string } = {}) =>
     app.inject({
       method,
       url: `/api/v1${url}`,
       payload: options.payload,
       headers: options.cookie ? { cookie: options.cookie } : {},
     });
-  const asStaff = (method: "GET" | "POST" | "PATCH", url: string, payload?: object) =>
+  const asStaff = (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: object) =>
     api(method, url, { payload, cookie: staffCookie });
 
   async function signIn(email: string): Promise<string> {
@@ -115,7 +115,12 @@ describeWithDb("Recruitment jobs (real PostgreSQL)", () => {
         await db.insert(rolePermissions).values(permissions.map((permission) => ({ roleId: role!.id, permission })));
       await db.insert(userRoles).values({ userId: user!.id, roleId: role!.id });
     };
-    await makeUser(staffEmail, roleNames[0]!, ["recruitment.job.read", "recruitment.job.create", "recruitment.job.update"]);
+    await makeUser(staffEmail, roleNames[0]!, [
+      "recruitment.job.read",
+      "recruitment.job.create",
+      "recruitment.job.update",
+      "recruitment.job.delete",
+    ]);
     await makeUser(guestEmail, roleNames[1]!, ["inventory.stock.read"]);
     await makeUser(readerEmail, roleNames[2]!, ["recruitment.job.read"]);
 
@@ -403,6 +408,48 @@ describeWithDb("Recruitment jobs (real PostgreSQL)", () => {
 
       const body = (await asStaff("GET", `/recruitment/jobs/${lapsed.id}`)).json<JobBody>();
       expect(body).toMatchObject({ status: "open", acceptingApplications: false });
+    });
+  });
+
+  describe("deleting a job", () => {
+    it("deletes a draft with its active and archived questions, and keeps the audit entry", async () => {
+      const draft = (await asStaff("POST", "/recruitment/jobs", job({ title: `${marker} Mistake` }))).json<JobBody>();
+      // Leaving the second question out archives it.
+      const kept = draft.questions[0]!;
+      await asStaff("PATCH", `/recruitment/jobs/${draft.id}`, { questions: [{ id: kept.id, text: kept.text }] });
+      const stored = () => pool.query(`select archived_at from recruitment.job_questions where job_id = $1`, [draft.id]);
+      expect((await stored()).rows).toHaveLength(2);
+
+      expect((await asStaff("DELETE", `/recruitment/jobs/${draft.id}`)).statusCode).toBe(204);
+      expect((await asStaff("GET", `/recruitment/jobs/${draft.id}`)).statusCode).toBe(404);
+      expect((await stored()).rows).toHaveLength(0);
+      expect((await asStaff("DELETE", `/recruitment/jobs/${draft.id}`)).statusCode).toBe(404);
+
+      const audit = await pool.query<{ actor_id: string | null }>(
+        `select actor_id from core.audit_log where entity_id = $1 and action = 'recruitment.job.deleted'`,
+        [draft.id],
+      );
+      expect(audit.rows).toHaveLength(1);
+      expect(audit.rows[0]!.actor_id).not.toBeNull();
+      // The job is gone, so the shared cleanup can no longer find these.
+      await pool.query(`delete from core.audit_log where entity_id = $1`, [draft.id]);
+    });
+
+    it("takes a published job off the careers page and its own page", async () => {
+      const open = (await asStaff("POST", "/recruitment/jobs", job({ title: `${marker} Live`, publish: true }))).json<JobBody>();
+      expect((await api("GET", `/recruitment/public/jobs/${open.slug}`)).statusCode).toBe(200);
+
+      expect((await asStaff("DELETE", `/recruitment/jobs/${open.id}`)).statusCode).toBe(204);
+      expect((await api("GET", `/recruitment/public/jobs/${open.slug}`)).statusCode).toBe(404);
+      const { items } = (await api("GET", "/recruitment/public/jobs")).json<{ items: { slug: string }[] }>();
+      expect(items.map((item) => item.slug)).not.toContain(open.slug);
+      await pool.query(`delete from core.audit_log where entity_id = $1`, [open.id]);
+    });
+
+    it("needs its own permission", async () => {
+      expect((await api("DELETE", `/recruitment/jobs/${draftId}`, { cookie: readerCookie })).statusCode).toBe(403);
+      expect((await api("DELETE", `/recruitment/jobs/${draftId}`)).statusCode).toBe(401);
+      expect((await asStaff("GET", `/recruitment/jobs/${draftId}`)).statusCode).toBe(200);
     });
   });
 
