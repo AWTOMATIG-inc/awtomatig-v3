@@ -112,7 +112,11 @@ export default async function JobPage({
         actions={
           <>
             <StatusBadge tone={jobStateTone(state)}>{JOB_STATE_LABEL[state]}</StatusBadge>
-            <JobActions job={job} canUpdate={can(session, "recruitment.job.update")} />
+            <JobActions
+              job={job}
+              canUpdate={can(session, "recruitment.job.update")}
+              canDelete={can(session, "recruitment.job.delete")}
+            />
           </>
         }
       />

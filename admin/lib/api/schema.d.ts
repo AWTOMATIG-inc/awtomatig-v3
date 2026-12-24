@@ -142,7 +142,7 @@ export interface paths {
         get: operations["JobsController_get"];
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["JobsController_remove"];
         options?: never;
         head?: never;
         patch: operations["JobsController_update"];
@@ -2335,6 +2335,40 @@ export interface operations {
             };
             /** @description No such job */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    JobsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such job */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The job has applications; close it instead */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

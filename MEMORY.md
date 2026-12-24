@@ -46,6 +46,7 @@ Newest first.
 
 | Date | Change |
 | --- | --- |
+| 2026-12-24 | **Job openings can be deleted** (`backend/`, `admin/`; decision B23): a Delete button on the opening's page, only while nobody has applied; an opening with applications can only be closed. No migration. Types, lint and both builds pass, 653 of 656 backend tests pass (the 3 password-reset failures are also on `main`), and it was clicked through in headless Chrome; not deployed yet. Detail in each folder's `MEMORY.md`. |
 | 2026-12-15 | **`/discovery-bc` now redirects (308) to `/contact`** (`frontend/`); it was a 404. `tsc`, ESLint and build pass; checked on a local production server, not deployed yet. Detail in `frontend/MEMORY.md`. |
 | 2026-11-17 | **Cleaning landing page Capabilities: eight real images, one per tab** (`frontend/`); folder renamed to `public/images/cleaning-capabilities/`. `tsc`, lint and build pass; not looked at in a browser. Detail in `frontend/MEMORY.md`. |
 | 2026-11-17 | **Next.js security upgrade 16.4.3 → 16.4.6** (`frontend/`): `next`, `@next/third-parties`, `eslint-config-next`, plus `experimental.agentUpgrade: "security"`. `tsc`, lint and build pass; production server smoke-tested. Detail in `frontend/MEMORY.md`. |

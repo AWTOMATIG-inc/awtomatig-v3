@@ -162,6 +162,12 @@ export class JobsRepo {
       .where(eq(jobs.id, id));
   }
 
+  /** Deletes the job and all its questions, archived ones included. The foreign keys refuse it while any application is left. */
+  async delete(executor: DbExecutor, id: string) {
+    await executor.delete(jobQuestions).where(eq(jobQuestions.jobId, id));
+    await executor.delete(jobs).where(eq(jobs.id, id));
+  }
+
   /** Active questions in display order. */
   listQuestions(executor: DbExecutor, jobId: string) {
     return executor

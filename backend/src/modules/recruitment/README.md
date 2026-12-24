@@ -70,22 +70,23 @@ Under `/api/v1/recruitment/public/jobs`. They return an allow-listed shape, neve
 - **Deadline** is a `YYYY-MM-DD` date, valid through the end of that day in Dhaka. A new or changed deadline cannot be in the past.
 - **Salary** is BDT only, sent and returned as decimal strings, never floats. Both empty = negotiable, only the minimum = fixed, both = a range; a maximum needs a minimum and cannot be below it.
 - **Slug** is the title plus six random hex characters, fixed at creation so shared links survive a title change.
-- **Questions** are free text, at most 20 active per job. They are never deleted, only archived. An answer keeps a copy of the question text, so editing a question never rewrites an old application.
+- **Questions** are free text, at most 20 active per job. They are never deleted on their own, only archived (deleting a whole job removes them). An answer keeps a copy of the question text, so editing a question never rewrites an old application.
 - **Education** needs either a completion date or "ongoing", never both and never neither; **experience** needs either an end date or "current". Both are also database checks.
 - **Links** must be `https://` on github.com / linkedin.com (or a subdomain), with no embedded credentials.
 - **Resume keys** are `career/<job title>/<file name>.pdf` (B15): the job's title as the folder and the candidate's own file name, both made safe first (letters and digits of any script, spaces and `. _ - ( )` only; no slashes, no `..`; a title or name with nothing readable left becomes `job` / `resume`; at most 80 and 120 characters). The upload is conditional (`If-None-Match: *`), so a file is **never replaced**: if the name is taken (two candidates both call theirs `resume.pdf`), the next candidate's file gets a short piece of their application id (`resume-3e4f5a6b.pdf`), then the whole id. The chosen key is saved in `applications.resume_key`, so renaming a job later never loses a file, and old keys keep working. The key contains a candidate's file name, which can hold their name: it is never logged, audited or returned by the API (the audit log has ids only). The original name is also kept in the database for display, with folders and control characters removed.
 - **Status values** are `text` columns with `check` constraints (as in `crm`), not Postgres enums.
 - State changes on a job lock its row (`select … for update`), so two employees cannot publish, close or reopen it at once.
+- **Deleting a job** (`DELETE /recruitment/jobs/:id`, B23) is a hard delete, in any status, and only while the job has no applications (409 otherwise: close it instead). It removes the job and all its questions, archived ones included; the audit entry stays. The row is locked before the applications are counted, and the foreign keys are the last guard.
 - Applications are never deleted by the API. A retention period and a delete function come later.
 
 ## Permissions
 
-`recruitment.job.read`, `recruitment.job.create`, `recruitment.job.update`, `recruitment.application.read`, `recruitment.application.update`. The seeded `admin` role holds `*`. There is no delete.
+`recruitment.job.read`, `recruitment.job.create`, `recruitment.job.update`, `recruitment.job.delete`, `recruitment.application.read`, `recruitment.application.update`. The seeded `admin` role holds `*`. Applications have no delete.
 
 ## Data and privacy
 
-Job text is public once published and holds no personal data. An application holds a name, email, phone, links, education, work history, free-text answers and a resume: keep all of it out of logs and the audit log. `core.audit_log` gets `recruitment.job.created` / `.updated` / `.published` / `.closed` / `.reopened`, `recruitment.application.submitted` (job id only), `.updated` (field names and the new status) and `.resume_viewed` (job id only), each with the entity id and never the text. Storage errors are logged by name and HTTP status only.
+Job text is public once published and holds no personal data. An application holds a name, email, phone, links, education, work history, free-text answers and a resume: keep all of it out of logs and the audit log. `core.audit_log` gets `recruitment.job.created` / `.updated` / `.published` / `.closed` / `.reopened` / `.deleted`, `recruitment.application.submitted` (job id only), `.updated` (field names and the new status) and `.resume_viewed` (job id only), each with the entity id and never the text. Storage errors are logged by name and HTTP status only.
 
 ## Not here yet
 
-Deleting an application or a job, a retention period, CSV export, an email to the team on a new application, CAPTCHA, a cleanup job for orphaned resume files (a database failure plus a failed delete leaves one under `career/`; it is logged).
+Deleting an application (and so a job that has any), a retention period, CSV export, an email to the team on a new application, CAPTCHA, a cleanup job for orphaned resume files (a database failure plus a failed delete leaves one under `career/`; it is logged).
